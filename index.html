@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="iOS Banana" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <meta name="description" content="Générateur d'images IA multi-modèles" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+  <title>iOS Banana</title>
+</head>
+<body>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <!-- Offline Banner -->
+  <div id="offline-banner" class="offline-banner hidden">Hors ligne - galerie et historique disponibles</div>
+
+  <!-- Navigation Bar -->
+  <header class="nav-bar">
+    <div>
+      <span class="nav-title">🍌 iOS Banana</span>
+      <span class="nav-version">v2.1</span>
+    </div>
+    <div class="nav-actions">
+      <span id="credits-badge" class="credits-badge hidden"></span>
+      <span id="session-badge" class="session-badge">0 image</span>
+      <button type="button" id="theme-btn" class="nav-btn"><span id="theme-icon">🔄</span></button>
+    </div>
+  </header>
+
+  <!-- ============================== -->
+  <!-- TAB: GENERATE -->
+  <!-- ============================== -->
+  <div id="panel-generate" class="tab-panel active">
+    <div class="page">
+
+      <div class="split-layout">
+      <div class="split-left">
+
+      <!-- Provider -->
+      <div class="card">
+        <div class="card-header">Fournisseur</div>
+        <div class="segmented">
+          <button type="button" class="seg-btn provider-seg active" data-provider="Replicate">Replicate</button>
+          <button type="button" class="seg-btn provider-seg" data-provider="OpenRouter">OpenRouter</button>
+          <button type="button" class="seg-btn provider-seg" data-provider="OpenAI">OpenAI</button>
+        </div>
+      </div>
+
+      <!-- Model -->
+      <div class="card">
+        <div class="card-header">Modèle</div>
+        <select id="model-select" class="form-select"></select>
+        <div id="model-desc" class="text-muted mt-8"></div>
+      </div>
+
+      <!-- Presets -->
+      <div class="card">
+        <div class="card-header">Presets rapides</div>
+        <div id="presets-row" class="presets-row"></div>
+      </div>
+
+      <!-- Prompt -->
+      <div class="card">
+        <div class="card-header">Prompt</div>
+        <textarea id="prompt-input" class="form-textarea" placeholder="Décris l'image que tu veux créer..." rows="3"></textarea>
+        <div class="flex-row mt-8">
+          <button type="button" id="inspire-btn" class="btn btn-secondary btn-small flex-1">💡 Inspire-moi</button>
+          <div class="toggle-row" style="flex:1">
+            <span class="text-small">FR→EN auto</span>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-translate" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Negative Prompt -->
+      <div class="card">
+        <div class="card-header">Prompt négatif (optionnel)</div>
+        <input type="text" id="negative-input" class="form-input" placeholder="Ce que tu ne veux pas voir..." />
+      </div>
+
+      <!-- Source Images -->
+      <div id="source-group" class="card">
+        <div class="card-header">Images source (optionnel) <span id="source-count" class="text-small text-muted"></span></div>
+        <div id="drop-zone" class="drop-zone">
+          <input type="file" id="source-input" accept="image/*" multiple class="drop-zone-input" />
+          <span class="drop-zone-text">Glisse des images ici ou appuie pour parcourir (max 10)</span>
+        </div>
+        <span id="source-hint" class="text-small text-accent hidden"></span>
+        <div id="source-previews" class="source-previews"></div>
+        <button type="button" id="source-remove-btn" class="btn btn-secondary btn-small mt-8 hidden">✕ Tout retirer</button>
+      </div>
+
+      <!-- Aspect Ratio -->
+      <div class="card">
+        <div class="card-header">Format (ratio)</div>
+        <div id="ratio-chips" class="chips"></div>
+      </div>
+
+      <!-- Resolution -->
+      <div id="resolution-group" class="card">
+        <div class="card-header">Résolution</div>
+        <div id="resolution-chips" class="chips"></div>
+      </div>
+
+      <!-- Output Format -->
+      <div class="card">
+        <div class="card-header">Format de sortie</div>
+        <div id="format-chips" class="chips"></div>
+      </div>
+
+      <!-- Safety -->
+      <div id="safety-group" class="card hidden">
+        <div class="card-header">Filtre de sécurité</div>
+        <select id="safety-select" class="form-select"></select>
+      </div>
+
+      <!-- Toggles -->
+      <div class="card">
+        <div id="fallback-row" class="toggle-row hidden">
+          <span class="toggle-label">Image de secours</span>
+          <label class="toggle"><input type="checkbox" id="toggle-fallback" /><span class="toggle-track"></span></label>
+        </div>
+        <div id="sequential-row" class="toggle-row hidden">
+          <span class="toggle-label">Mode séquentiel</span>
+          <label class="toggle"><input type="checkbox" id="toggle-sequential" /><span class="toggle-track"></span></label>
+        </div>
+      </div>
+
+      <!-- Camera Controls (Qwen) -->
+      <div id="camera-panel" class="card camera-panel">
+        <div class="card-header">Contrôles caméra (Qwen)</div>
+        <div class="form-group">
+          <label class="form-label">Rotation (°)</label>
+          <div class="range-row">
+            <input type="range" id="cam-rotate" min="-180" max="180" value="0" step="1" />
+            <span id="cam-rotate-val" class="range-value">0°</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Inclinaison verticale</label>
+          <div class="range-row">
+            <input type="range" id="cam-tilt" min="-1" max="1" value="0" step="0.1" />
+            <span id="cam-tilt-val" class="range-value">0.0</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Avancer (0-10)</label>
+          <div class="range-row">
+            <input type="range" id="cam-forward" min="0" max="10" value="0" step="1" />
+            <span id="cam-forward-val" class="range-value">0</span>
+          </div>
+        </div>
+        <div class="toggle-row mb-8">
+          <span class="toggle-label">Grand angle</span>
+          <label class="toggle"><input type="checkbox" id="cam-wide" /><span class="toggle-track"></span></label>
+        </div>
+        <div class="toggle-row mb-8">
+          <span class="toggle-label">Multi-angle</span>
+          <label class="toggle"><input type="checkbox" id="cam-multi" /><span class="toggle-track"></span></label>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Force multi-angle (0-2)</label>
+          <div class="range-row">
+            <input type="range" id="cam-strength" min="0" max="2" value="1" step="0.1" />
+            <span id="cam-strength-val" class="range-value">1.0</span>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <span class="toggle-label">Mode rapide</span>
+          <label class="toggle"><input type="checkbox" id="cam-fast" checked /><span class="toggle-track"></span></label>
+        </div>
+      </div>
+
+      <!-- Batch -->
+      <div class="card">
+        <div class="card-header">Génération par lot</div>
+        <div class="flex-row">
+          <label class="form-label flex-1">Nombre d'images :</label>
+          <input type="number" id="batch-input" class="form-input" style="width:80px" value="1" min="1" max="10" />
+        </div>
+      </div>
+
+      <!-- Cost Estimate -->
+      <div id="cost-estimate" class="cost-estimate hidden"></div>
+
+      <!-- Generate Button -->
+      <button type="button" id="generate-btn" class="btn btn-primary mt-12">✨ Générer</button>
+
+      <!-- Progress -->
+      <div id="progress-wrap" class="progress-wrap">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+      <div id="progress-text" class="progress-text"></div>
+
+      <!-- Status -->
+      <div id="status-bar" class="status-bar"></div>
+
+      </div><!-- /split-left -->
+      <div class="split-right">
+
+      <!-- Preview -->
+      <div class="card mt-12">
+        <div class="preview-container" id="preview-container">
+          <img id="preview-image" class="hidden" />
+          <div id="preview-placeholder" class="preview-placeholder">
+            <span class="emoji">🍌</span>
+            Ton image apparaîtra ici
+          </div>
+          <canvas id="noise-canvas" class="noise-canvas hidden"></canvas>
+        </div>
+        <div id="preview-actions" class="preview-actions hidden">
+          <button type="button" id="btn-download" class="btn btn-secondary btn-small flex-1">💾 Sauver</button>
+          <button type="button" id="btn-share" class="btn btn-secondary btn-small flex-1">🔗 Partager</button>
+          <button type="button" id="btn-copy" class="btn btn-secondary btn-small flex-1">📋 Copier</button>
+          <button type="button" id="btn-fav" class="btn btn-secondary btn-small flex-1">🤍 Favori</button>
+          <button type="button" id="btn-fullscreen" class="btn btn-secondary btn-small flex-1">🔍 Plein écran</button>
+          <button type="button" id="btn-newtab" class="btn btn-secondary btn-small flex-1">↗ Onglet</button>
+          <button type="button" id="btn-gdrive" class="btn btn-secondary btn-small flex-1">☁️ Drive</button>
+          <button type="button" id="btn-upscale" class="btn btn-secondary btn-small flex-1">🔎 Upscale 4x</button>
+        </div>
+      </div>
+
+      </div><!-- /split-right -->
+      </div><!-- /split-layout -->
+
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- TAB: VIDEO -->
+  <!-- ============================== -->
+  <div id="panel-video" class="tab-panel">
+    <div class="page">
+
+      <div class="split-layout">
+      <div class="split-left">
+
+      <!-- Video Provider -->
+      <div class="card">
+        <div class="card-header">Provider video</div>
+        <div class="segmented">
+          <button type="button" class="seg-btn video-provider-seg active" data-vprovider="muapi">muapi (Seedance 2.0)</button>
+          <button type="button" class="seg-btn video-provider-seg" data-vprovider="replicate">Replicate (2.0 Fast)</button>
+          <button type="button" class="seg-btn video-provider-seg" data-vprovider="openrouter">OpenRouter (2.0)</button>
+        </div>
+      </div>
+
+      <!-- Video Model (muapi only) -->
+      <div id="video-model-card" class="card">
+        <div class="card-header">Mode</div>
+        <div class="segmented">
+          <button type="button" class="seg-btn video-model-seg active" data-vmodel="i2v">Image → Video</button>
+          <button type="button" class="seg-btn video-model-seg" data-vmodel="t2v">Texte → Video</button>
+        </div>
+      </div>
+
+      <!-- Video Prompt -->
+      <div class="card">
+        <div class="card-header">Prompt video</div>
+        <textarea id="video-prompt-input" class="form-textarea" placeholder="Decris le mouvement ou la scene..." rows="3"></textarea>
+        <div class="flex-row mt-8">
+          <button type="button" id="video-inspire-btn" class="btn btn-secondary btn-small flex-1">💡 Inspire-moi</button>
+          <button type="button" id="video-enhance-btn" class="btn btn-secondary btn-small flex-1">🎬 Enrichir</button>
+          <div class="toggle-row" style="flex:1">
+            <span class="text-small">FR→EN auto</span>
+            <label class="toggle">
+              <input type="checkbox" id="video-toggle-translate" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Video Source Images (for i2v, max 9) -->
+      <div id="video-source-group" class="card">
+        <div class="card-header">Images source (pour Image→Video) <span id="video-source-count" class="text-small text-muted"></span></div>
+        <div id="video-drop-zone" class="drop-zone">
+          <input type="file" id="video-source-input" accept="image/*" multiple class="drop-zone-input" />
+          <span class="drop-zone-text">Glisse des images ici ou appuie pour parcourir (max 9)</span>
+        </div>
+        <div id="video-source-previews" class="source-previews"></div>
+        <button type="button" id="video-source-remove-btn" class="btn btn-secondary btn-small mt-8 hidden">✕ Tout retirer</button>
+      </div>
+
+      <!-- Video Settings -->
+      <div class="card">
+        <div class="card-header">Ratio</div>
+        <div id="video-ratio-chips" class="chips">
+          <button type="button" class="chip video-ratio active" data-ratio="16:9">16:9</button>
+          <button type="button" class="chip video-ratio" data-ratio="9:16">9:16</button>
+          <button type="button" class="chip video-ratio" data-ratio="4:3">4:3</button>
+          <button type="button" class="chip video-ratio" data-ratio="3:4">3:4</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Duree</div>
+        <div id="video-duration-chips" class="chips">
+          <button type="button" class="chip video-duration" data-dur="4">4s</button>
+          <button type="button" class="chip video-duration" data-dur="5">5s</button>
+          <button type="button" class="chip video-duration active" data-dur="6">6s</button>
+          <button type="button" class="chip video-duration" data-dur="8">8s</button>
+          <button type="button" class="chip video-duration" data-dur="10">10s</button>
+          <button type="button" class="chip video-duration" data-dur="12">12s</button>
+          <button type="button" class="chip video-duration" data-dur="15">15s</button>
+        </div>
+      </div>
+
+      <!-- Resolution (Replicate only) -->
+      <div id="video-resolution-card" class="card hidden">
+        <div class="card-header">Resolution</div>
+        <div id="video-resolution-chips" class="chips">
+          <button type="button" class="chip video-resolution" data-res="480p">480p</button>
+          <button type="button" class="chip video-resolution active" data-res="720p">720p</button>
+        </div>
+      </div>
+
+      <!-- Audio (Replicate Seedance 2.0 Fast only) -->
+      <div id="video-audio-card" class="card hidden">
+        <div class="card-header">Audio natif</div>
+        <div class="toggle-row">
+          <span class="toggle-label">Generer l'audio (dialogue, effets, musique)</span>
+          <label class="toggle">
+            <input type="checkbox" id="video-toggle-audio" checked />
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Generate Video Button -->
+      <button type="button" id="video-generate-btn" class="btn btn-primary mt-12">🎬 Generer la video</button>
+
+      <!-- Video Progress -->
+      <div id="video-progress-wrap" class="progress-wrap">
+        <div id="video-progress-bar" class="progress-bar"></div>
+      </div>
+      <div id="video-progress-text" class="progress-text"></div>
+      <div id="video-status-bar" class="status-bar"></div>
+
+      </div><!-- /split-left -->
+      <div class="split-right">
+
+      <!-- Video Preview -->
+      <div class="card mt-12">
+        <div class="video-preview-container" id="video-preview-container">
+          <video id="video-preview" class="hidden" controls playsinline loop style="width:100%;border-radius:var(--radius)"></video>
+          <div id="video-preview-placeholder" class="preview-placeholder">
+            <span class="emoji">🎬</span>
+            Ta video apparaitra ici
+          </div>
+        </div>
+        <div id="video-preview-actions" class="preview-actions hidden">
+          <button type="button" id="video-btn-download" class="btn btn-secondary btn-small flex-1">💾 Sauver</button>
+          <button type="button" id="video-btn-share" class="btn btn-secondary btn-small flex-1">🔗 Partager</button>
+          <button type="button" id="video-btn-newtab" class="btn btn-secondary btn-small flex-1">↗ Onglet</button>
+        </div>
+      </div>
+
+      </div><!-- /split-right -->
+      </div><!-- /split-layout -->
+
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- TAB: GALLERY -->
+  <!-- ============================== -->
+  <div id="panel-gallery" class="tab-panel">
+    <div class="page">
+      <div class="card">
+        <div class="card-header flex-row" style="justify-content:space-between">
+          <span>Galerie</span>
+          <div class="gallery-filter">
+            <button type="button" class="chip gallery-filter-btn active" data-filter="all">Toutes</button>
+            <button type="button" class="chip gallery-filter-btn" data-filter="favs">⭐ Favoris</button>
+          </div>
+        </div>
+        <div id="gallery-grid" class="gallery-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- TAB: HISTORY -->
+  <!-- ============================== -->
+  <div id="panel-history" class="tab-panel">
+    <div class="page">
+      <div class="card">
+        <div class="card-header">Historique des prompts</div>
+        <div id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- TAB: POSES -->
+  <!-- ============================== -->
+  <div id="panel-poses" class="tab-panel">
+    <div class="page">
+
+      <!-- 3D Viewport -->
+      <div class="card pose-viewport-card">
+        <div class="card-header flex-row" style="justify-content:space-between">
+          <span id="pose-joint-label">Éditeur de poses 3D</span>
+          <div>
+            <button type="button" id="pose-undo-btn" class="btn btn-secondary btn-small" title="Annuler">↩</button>
+            <button type="button" id="pose-reset-cam-btn" class="btn btn-secondary btn-small" title="Reset caméra">📷</button>
+          </div>
+        </div>
+        <div id="pose-viewport" class="pose-viewport"></div>
+        <p class="text-small text-muted mt-4">Orbite : glisser · Zoom : molette/pincer · Clic sur un joint pour le sélectionner</p>
+      </div>
+
+      <!-- Joint Rotation Controls -->
+      <div id="pose-joint-controls" class="card hidden">
+        <div class="card-header flex-row" style="justify-content:space-between">
+          <span id="pose-selected-joint">Joint</span>
+          <button type="button" id="pose-deselect-btn" class="btn btn-secondary btn-small">✕ Désélectionner</button>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rotation X (avant/arrière)</label>
+          <div class="range-row">
+            <input type="range" id="pose-rx" min="-180" max="180" value="0" step="1" />
+            <span id="pose-rx-val" class="range-value">0°</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rotation Y (gauche/droite)</label>
+          <div class="range-row">
+            <input type="range" id="pose-ry" min="-180" max="180" value="0" step="1" />
+            <span id="pose-ry-val" class="range-value">0°</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rotation Z (inclinaison)</label>
+          <div class="range-row">
+            <input type="range" id="pose-rz" min="-180" max="180" value="0" step="1" />
+            <span id="pose-rz-val" class="range-value">0°</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Preset Poses -->
+      <div class="card">
+        <div class="card-header">Poses prédéfinies</div>
+        <div id="pose-presets" class="chips" style="flex-wrap:wrap"></div>
+      </div>
+
+      <!-- Model Options -->
+      <div class="card">
+        <div class="card-header">Options</div>
+        <div class="form-group">
+          <label class="form-label">Type de corps</label>
+          <select id="pose-body-type" class="form-select">
+            <option value="average" selected>Standard</option>
+            <option value="female">Féminin</option>
+            <option value="muscular">Musclé</option>
+          </select>
+        </div>
+        <div class="toggle-row mt-8">
+          <span class="toggle-label">Afficher les joints</span>
+          <label class="toggle"><input type="checkbox" id="pose-show-joints" checked /><span class="toggle-track"></span></label>
+        </div>
+        <div class="toggle-row mt-8">
+          <span class="toggle-label">Grille au sol</span>
+          <label class="toggle"><input type="checkbox" id="pose-show-grid" checked /><span class="toggle-track"></span></label>
+        </div>
+      </div>
+
+      <!-- Export -->
+      <div class="card">
+        <div class="card-header">Exporter</div>
+        <div class="flex-row mt-8" style="flex-wrap:wrap;gap:6px">
+          <button type="button" id="pose-export-png" class="btn btn-secondary btn-small flex-1">💾 PNG</button>
+          <button type="button" id="pose-export-openpose" class="btn btn-secondary btn-small flex-1">🦴 OpenPose</button>
+          <button type="button" id="pose-mirror-btn" class="btn btn-secondary btn-small flex-1">↔ Miroir</button>
+          <button type="button" id="pose-use-source" class="btn btn-primary btn-small flex-1">✨ Utiliser comme source</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- TAB: ANALYZE -->
+  <!-- ============================== -->
+  <div id="panel-analyze" class="tab-panel">
+    <div class="page">
+
+      <!-- Upload Image -->
+      <div class="card">
+        <div class="card-header">Image à analyser</div>
+        <div id="analyze-drop-zone" class="drop-zone">
+          <input type="file" id="analyze-input" accept="image/*" class="drop-zone-input" />
+          <span class="drop-zone-text">Glisse une image ici ou appuie pour parcourir (max 4 Mo)</span>
+        </div>
+        <div id="analyze-preview-wrap" class="analyze-preview-wrap hidden">
+          <img id="analyze-preview" class="analyze-preview-img" />
+          <button type="button" id="analyze-remove-btn" class="btn btn-secondary btn-small mt-8">✕ Retirer</button>
+        </div>
+      </div>
+
+      <!-- Mode Selection -->
+      <div class="card">
+        <div class="card-header">Mode d'analyse</div>
+        <div id="analyze-modes" class="chips analyze-modes">
+          <button type="button" class="chip analyze-mode active" data-mode="detail">🔍 Description détaillée</button>
+          <button type="button" class="chip analyze-mode" data-mode="brief">📝 Description brève</button>
+          <button type="button" class="chip analyze-mode" data-mode="person">👤 Décrire la personne</button>
+          <button type="button" class="chip analyze-mode" data-mode="objects">📦 Reconnaître les objets</button>
+          <button type="button" class="chip analyze-mode" data-mode="art">🎨 Analyser le style</button>
+          <button type="button" class="chip analyze-mode" data-mode="ocr">📄 Extraire le texte (OCR)</button>
+          <button type="button" class="chip analyze-mode" data-mode="prompt">✨ Prompt générique</button>
+          <button type="button" class="chip analyze-mode" data-mode="flux">⚡ Prompt Flux</button>
+          <button type="button" class="chip analyze-mode" data-mode="midjourney">🌀 Prompt Midjourney</button>
+          <button type="button" class="chip analyze-mode" data-mode="sd">🖼 Prompt Stable Diffusion</button>
+          <button type="button" class="chip analyze-mode" data-mode="custom">💬 Question personnalisée</button>
+        </div>
+      </div>
+
+      <!-- Custom Question (hidden by default) -->
+      <div id="analyze-custom-wrap" class="card hidden">
+        <div class="card-header">Ta question</div>
+        <textarea id="analyze-custom-input" class="form-textarea" placeholder="Pose ta question sur l'image..." rows="2"></textarea>
+      </div>
+
+      <!-- Language -->
+      <div class="card">
+        <div class="card-header">Langue de la réponse</div>
+        <select id="analyze-lang" class="form-select">
+          <option value="fr" selected>🇫🇷 Français</option>
+          <option value="en">🇬🇧 English</option>
+          <option value="es">🇪🇸 Español</option>
+          <option value="de">🇩🇪 Deutsch</option>
+          <option value="it">🇮🇹 Italiano</option>
+          <option value="pt">🇵🇹 Português</option>
+          <option value="ar">🇸🇦 العربية</option>
+          <option value="zh">🇨🇳 中文</option>
+          <option value="ja">🇯🇵 日本語</option>
+          <option value="ko">🇰🇷 한국어</option>
+          <option value="ru">🇷🇺 Русский</option>
+          <option value="tr">🇹🇷 Türkçe</option>
+          <option value="hi">🇮🇳 हिन्दी</option>
+        </select>
+      </div>
+
+      <!-- Generate Button -->
+      <button type="button" id="analyze-btn" class="btn btn-primary mt-12">🔍 Analyser</button>
+
+      <!-- Status -->
+      <div id="analyze-status" class="status-bar hidden"></div>
+
+      <!-- Result -->
+      <div id="analyze-result-wrap" class="card mt-12 hidden">
+        <div class="card-header flex-row" style="justify-content:space-between">
+          <span>Résultat</span>
+          <button type="button" id="analyze-copy-btn" class="btn btn-secondary btn-small">📋 Copier</button>
+        </div>
+        <div id="analyze-result" class="analyze-result"></div>
+        <button type="button" id="analyze-use-prompt-btn" class="btn btn-secondary btn-small mt-8 hidden">✨ Utiliser comme prompt</button>
+      </div>
+
+      <!-- History -->
+      <div id="analyze-history-wrap" class="card mt-12 hidden">
+        <div class="card-header flex-row" style="justify-content:space-between">
+          <span>Historique d'analyses</span>
+          <button type="button" id="analyze-clear-history" class="btn btn-secondary btn-small">🗑 Vider</button>
+        </div>
+        <div id="analyze-history-list" class="analyze-history-list"></div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- ============================== -->
+  <!-- TAB: BANANAPOD                -->
+  <!-- ============================== -->
+  <div id="panel-bananapod" class="tab-panel">
+    <div class="page bananapod-page">
+
+      <!-- Mode selector -->
+      <div class="card">
+        <div class="bp-mode-tabs">
+          <button class="bp-mode-btn active" data-bp-mode="sketch">✏️ Sketch→Image</button>
+          <button class="bp-mode-btn" data-bp-mode="edit">🖌️ Modifier</button>
+          <button class="bp-mode-btn" data-bp-mode="style">🔀 Style</button>
+        </div>
+      </div>
+
+      <div class="bp-layout">
+
+        <!-- Left column: canvas area -->
+        <div class="card bp-canvas-card">
+          <div class="bp-canvas-toolbar">
+            <button type="button" class="bp-tool-btn active" id="bp-tool-brush" title="Pinceau">🖊️</button>
+            <button type="button" class="bp-tool-btn" id="bp-tool-eraser" title="Gomme">⬜</button>
+            <input type="range" id="bp-brush-size" min="2" max="40" value="8" class="bp-brush-slider" />
+            <input type="color" id="bp-brush-color" value="#ffffff" class="bp-color-picker" />
+            <button type="button" class="btn btn-secondary btn-small" id="bp-clear-btn">🗑️</button>
+          </div>
+
+          <!-- Source image upload (edit/style modes) -->
+          <div id="bp-upload-zone" class="drop-zone hidden">
+            <input type="file" id="bp-source-input" accept="image/*" class="drop-zone-input" />
+            <span class="drop-zone-text">📸 Glisse une image source ici</span>
+          </div>
+          <div id="bp-source-preview-wrap" class="hidden">
+            <img id="bp-source-preview" class="bp-source-preview" alt="source" />
+            <button type="button" id="bp-remove-source" class="btn btn-secondary btn-small mt-8">✕ Retirer</button>
+          </div>
+
+          <!-- Drawing canvas -->
+          <div class="bp-canvas-wrap" id="bp-canvas-wrap">
+            <canvas id="bp-canvas" width="512" height="512"></canvas>
+          </div>
+          <p class="bp-canvas-hint" id="bp-canvas-hint">Esquisse ton idée sur le canvas 🖊️</p>
+        </div>
+
+        <!-- Right column: controls + results -->
+        <div class="bp-controls">
+
+          <!-- Style presets -->
+          <div class="card">
+            <div class="card-header">🎨 Style artistique</div>
+            <div class="bp-style-chips">
+              <button class="bp-style-chip active" data-style="">Libre</button>
+              <button class="bp-style-chip" data-style="anime style, vibrant colors, cel shading, detailed">Anime</button>
+              <button class="bp-style-chip" data-style="watercolor painting, soft edges, paper texture, artistic">Aquarelle</button>
+              <button class="bp-style-chip" data-style="oil painting, impasto texture, rich colors, masterpiece">Huile</button>
+              <button class="bp-style-chip" data-style="cinematic lighting, movie still, 4K, dramatic">Cinéma</button>
+              <button class="bp-style-chip" data-style="neon lights, glowing edges, dark background, synthwave">Néon</button>
+              <button class="bp-style-chip" data-style="cyberpunk city, neon rain, futuristic dystopia">Cyberpunk</button>
+              <button class="bp-style-chip" data-style="Studio Ghibli style, hand drawn animation, warm colors">Ghibli</button>
+              <button class="bp-style-chip" data-style="photorealistic, ultra detailed, 8K HDR photography">Réaliste</button>
+              <button class="bp-style-chip" data-style="manga ink lines, black and white, screentones, Japanese comic">Manga</button>
+              <button class="bp-style-chip" data-style="pixel art, 16-bit, retro game sprite, crisp edges">Pixel Art</button>
+              <button class="bp-style-chip" data-style="pencil sketch, charcoal, cross-hatching, monochrome">Crayon</button>
+            </div>
+          </div>
+
+          <!-- Model selector -->
+          <div class="card">
+            <div class="card-header">🤖 Modèle</div>
+            <select id="bp-model-select" class="form-input"></select>
+          </div>
+
+          <!-- Prompt -->
+          <div class="card">
+            <div class="card-header">💬 Description</div>
+            <textarea id="bp-prompt" class="form-input" rows="3" placeholder="Décris ce que tu veux créer…"></textarea>
+          </div>
+
+          <!-- Generate button -->
+          <button type="button" class="btn btn-primary bp-generate-btn" id="bp-generate-btn">
+            🍌 Générer
+          </button>
+
+          <!-- Results -->
+          <div id="bp-results" class="bp-results hidden"></div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- TAB: SETTINGS -->
+  <!-- ============================== -->
+  <div id="panel-settings" class="tab-panel">
+    <div class="page">
+
+      <div class="card">
+        <div class="card-header">Clés API</div>
+        <div class="form-group">
+          <label class="form-label">Replicate (r8_...)</label>
+          <input type="password" id="key-replicate" class="form-input" placeholder="r8_..." autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">OpenRouter (sk-or-...)</label>
+          <input type="password" id="key-openrouter" class="form-input" placeholder="sk-or-..." autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">muapi (video Seedance)</label>
+          <input type="password" id="key-muapi" class="form-input" placeholder="Cle muapi..." autocomplete="off" />
+        </div>
+        <div class="form-group" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--surface2)">
+          <label class="form-label" style="display:flex;align-items:center;gap:6px">
+            <span style="background:#10a37f;border-radius:4px;padding:2px 6px;font-size:10px;color:#fff;font-weight:700">OpenAI</span>
+            GPT-Image-2 Direct (sk-...)
+          </label>
+          <input type="password" id="key-openai" class="form-input" placeholder="sk-..." autocomplete="off" />
+          <p class="text-small text-muted mt-4">Utilise l'API OpenAI directement — plus rapide, sans intermédiaire. Sélectionne "OpenAI" comme fournisseur dans l'onglet Créer.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Google Drive</div>
+        <p class="text-muted mb-8">Sauvegarde automatique des images générées sur ton Google Drive.</p>
+        <button type="button" id="gdrive-connect-btn" class="btn btn-secondary btn-small">☁️ Connecter Google Drive</button>
+        <div id="gdrive-status" class="text-small text-muted mt-8"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Sauvegarde locale automatique</div>
+        <p class="text-muted mb-8">Sauvegarde chaque image générée dans un dossier local.</p>
+        <div class="toggle-row mb-8">
+          <span class="toggle-label">Auto-save activé</span>
+          <label class="toggle"><input type="checkbox" id="toggle-autosave" /><span class="toggle-track"></span></label>
+        </div>
+        <button type="button" id="autosave-folder-btn" class="btn btn-secondary btn-small">📁 Choisir le dossier</button>
+        <div id="autosave-status" class="text-small text-muted mt-8"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Telegram</div>
+        <p class="text-muted mb-8">Envoie automatiquement chaque image générée sur Telegram via <a href="https://t.me/jiimboo_0891bot" target="_blank" style="color:var(--accent)">@jiimboo_0891bot</a>.</p>
+        <div class="form-group">
+          <label class="form-label">Chat ID (envoie /myid au bot)</label>
+          <input type="text" id="telegram-chat-id" class="form-input" placeholder="Ex: 7213524849" autocomplete="off" />
+        </div>
+        <div class="toggle-row mt-8">
+          <span class="toggle-label">Envoi auto sur Telegram</span>
+          <label class="toggle"><input type="checkbox" id="toggle-telegram" /><span class="toggle-track"></span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Installation</div>
+        <p class="text-muted mb-8">Pour installer cette appli sur ton iPhone :</p>
+        <ol style="color: var(--text2); font-size: 14px; padding-left: 20px; line-height: 1.8;">
+          <li>Ouvre cette page dans <strong>Safari</strong></li>
+          <li>Appuie sur le bouton <strong>Partager</strong> (↑)</li>
+          <li>Choisis <strong>« Sur l'écran d'accueil »</strong></li>
+          <li>Appuie sur <strong>Ajouter</strong></li>
+        </ol>
+        <button type="button" id="install-btn" class="btn btn-secondary btn-small mt-12 hidden">📲 Installer l'appli</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">À propos</div>
+        <p class="text-muted">iOS Banana v2.1.0</p>
+        <p class="text-muted">Générateur d'images IA multi-modèles</p>
+        <p class="text-muted mt-8">6 modèles · 2 fournisseurs · IndexedDB · Upscale 4x · Auto-save · Thème auto</p>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- ============================== -->
+  <!-- TAB: LIBRARY -->
+  <!-- ============================== -->
+  <div id="panel-library" class="tab-panel">
+    <div class="page">
+
+      <div class="card">
+        <div class="card-header">🔍 Rechercher un prompt</div>
+        <input type="text" id="lib-search" class="form-input" placeholder="portrait, neon, cyberpunk, anime..." />
+      </div>
+
+      <div class="card">
+        <div class="card-header">Catégories</div>
+        <div id="lib-cat-chips" class="chips" style="flex-wrap:wrap;gap:6px">
+          <button type="button" class="chip lib-cat active" data-cat="all">✨ Tous</button>
+          <button type="button" class="chip lib-cat" data-cat="portrait">🧑 Portrait</button>
+          <button type="button" class="chip lib-cat" data-cat="poster">🎨 Poster</button>
+          <button type="button" class="chip lib-cat" data-cat="character">🦸 Personnage</button>
+          <button type="button" class="chip lib-cat" data-cat="ui">📱 UI / Mockup</button>
+          <button type="button" class="chip lib-cat" data-cat="cinematic">🎬 Cinéma</button>
+          <button type="button" class="chip lib-cat" data-cat="fantasy">🔮 Fantasy</button>
+          <button type="button" class="chip lib-cat" data-cat="architecture">🏛️ Architecture</button>
+          <button type="button" class="chip lib-cat" data-cat="product">🛍️ Produit</button>
+        </div>
+      </div>
+
+      <div id="lib-count" class="text-small text-muted text-center mb-8"></div>
+      <div id="lib-grid" class="lib-grid"></div>
+
+    </div>
+  </div>
+
+
+  <!-- ============================== -->
+  <!-- TAB: PERSONNES (Portrait AI)  -->
+  <!-- ============================== -->
+  <div id="panel-portrait" class="tab-panel">
+    <div class="page portrait-page">
+
+      <!-- ── Colonne contrôles ──────────────────── -->
+      <div class="portrait-controls">
+
+        <!-- Photo Upload -->
+        <div class="card">
+          <div class="card-header">📸 Photo de la personne</div>
+          <div id="portrait-drop-zone" class="drop-zone">
+            <input type="file" id="portrait-input" accept="image/*" class="drop-zone-input" />
+            <span class="drop-zone-text">Glisse une photo ici ou appuie pour parcourir</span>
+          </div>
+          <div id="portrait-preview-wrap" class="analyze-preview-wrap hidden">
+            <img id="portrait-preview" class="analyze-preview-img" />
+            <button type="button" id="portrait-remove-btn" class="btn btn-secondary btn-small mt-8">✕ Retirer la photo</button>
+          </div>
+        </div>
+
+        <!-- Provider -->
+        <div class="card">
+          <div class="card-header">Fournisseur IA</div>
+          <div class="segmented">
+            <button type="button" class="seg-btn portrait-provider-seg active" data-pprovider="openrouter">OpenRouter</button>
+            <button type="button" class="seg-btn portrait-provider-seg" data-pprovider="openai">OpenAI Direct</button>
+            <button type="button" class="seg-btn portrait-provider-seg" data-pprovider="replicate">Replicate</button>
+          </div>
+          <div id="portrait-provider-hint" class="text-small text-muted mt-8">GPT-Image-2 via OpenRouter</div>
+        </div>
+
+        <!-- Mode Selection -->
+        <div class="card">
+          <div class="card-header">Mode de génération</div>
+          <div class="chips" style="flex-wrap:wrap">
+            <button type="button" class="chip portrait-mode active" data-mode="portrait">🎨 Portrait IA</button>
+            <button type="button" class="chip portrait-mode" data-mode="character">🦸 Personnage</button>
+            <button type="button" class="chip portrait-mode" data-mode="scene">🌍 Nouveau décor</button>
+            <button type="button" class="chip portrait-mode" data-mode="style">👗 Style mode</button>
+            <button type="button" class="chip portrait-mode" data-mode="video">🎬 Anime en vidéo</button>
+          </div>
+        </div>
+
+        <!-- Style Presets (dynamic) -->
+        <div class="card" id="portrait-presets-card">
+          <div class="card-header" id="portrait-presets-label">Style artistique</div>
+          <div id="portrait-presets" class="chips" style="flex-wrap:wrap"></div>
+        </div>
+
+        <!-- Custom extra prompt -->
+        <div class="card">
+          <div class="card-header">Détails supplémentaires <span class="text-muted">(optionnel)</span></div>
+          <textarea id="portrait-extra" class="form-textarea" placeholder="Ex: avec des lunettes, souriant, fond blanc..." rows="2"></textarea>
+        </div>
+
+        <!-- Generate Button + Status -->
+        <button type="button" id="portrait-generate-btn" class="btn btn-primary mt-12">✨ Générer</button>
+        <div id="portrait-status" class="status-bar hidden mt-8"></div>
+
+      </div>
+
+      <!-- ── Colonne résultat ────────────────────── -->
+      <div class="portrait-result-col">
+        <div class="card portrait-result-card">
+
+          <div class="portrait-result-header">
+            <span class="card-header" style="margin:0">Résultat</span>
+            <div class="flex-row" style="gap:6px">
+              <button type="button" id="portrait-dl-btn" class="btn btn-secondary btn-small">💾 Sauver</button>
+              <button type="button" id="portrait-use-btn" class="btn btn-secondary btn-small" title="Utiliser comme source dans Créer">↗ Utiliser</button>
+            </div>
+          </div>
+
+          <div class="portrait-result-body">
+            <!-- Placeholder -->
+            <div id="portrait-placeholder" class="portrait-placeholder">
+              <span class="portrait-placeholder-icon">👤</span>
+              <p>Uploade une photo et choisis un style,<br>le résultat apparaîtra ici</p>
+            </div>
+
+            <!-- Spinner -->
+            <div id="portrait-spinner" class="portrait-spinner hidden">
+              <div class="portrait-spin-ring"></div>
+              <p id="portrait-spin-text" class="text-small text-muted mt-8">Génération en cours…</p>
+            </div>
+
+            <!-- Result image -->
+            <img id="portrait-result-img" class="portrait-result-img hidden" alt="Résultat portrait" />
+          </div>
+
+        </div>
+      </div>
+
+    </div><!-- end portrait-page -->
+  </div>
+
+  <!-- ============================== -->
+  <!-- Image Modal -->
+  <!-- ============================== -->
+  <div id="image-modal" class="modal-overlay">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <img id="modal-image" style="width:100%; border-radius:12px;" />
+      <p id="modal-prompt" class="text-muted mt-8"></p>
+      <p id="modal-meta" class="text-small text-muted"></p>
+      <div class="flex-row mt-8" style="flex-wrap:wrap">
+        <button type="button" id="modal-fav-btn" class="btn btn-secondary btn-small flex-1">🤍 Favori</button>
+        <button type="button" id="modal-delete-btn" class="btn btn-secondary btn-small flex-1" style="color:var(--error)">🗑 Supprimer</button>
+        <button type="button" class="btn btn-secondary btn-small flex-1" onclick="closeModal('image-modal')">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== -->
+  <!-- Pinch-Zoom Fullscreen Modal -->
+  <!-- ============================== -->
+  <div id="zoom-modal" class="zoom-overlay hidden">
+    <img id="zoom-image" class="zoom-image" />
+    <button type="button" id="zoom-close" class="zoom-close">✕</button>
+  </div>
+
+  <!-- ============================== -->
+  <!-- Bottom Tab Bar -->
+  <!-- ============================== -->
+  <nav class="tab-bar">
+    <button type="button" class="tab-item active" data-tab="generate">
+      <span class="tab-icon">✨</span>
+      <span>Créer</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="video">
+      <span class="tab-icon">🎬</span>
+      <span>Video</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="gallery">
+      <span class="tab-icon">🖼️</span>
+      <span>Galerie</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="history">
+      <span class="tab-icon">📋</span>
+      <span>Historique</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="analyze">
+      <span class="tab-icon">🔍</span>
+      <span>Analyser</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="poses">
+      <span class="tab-icon">🦴</span>
+      <span>Poses</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="library">
+      <span class="tab-icon">📚</span>
+      <span>Biblio</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="portrait">
+      <span class="tab-icon">👤</span>
+      <span>Personnes</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="bananapod">
+      <span class="tab-icon">🎨</span>
+      <span>BananaPod</span>
+    </button>
+    <button type="button" class="tab-item" data-tab="settings">
+      <span class="tab-icon">⚙️</span>
+      <span>Réglages</span>
+    </button>
+  </nav>
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- Three.js for 3D Pose Editor -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script src="app.js"></script>
+  <script type="module" src="pose3d.js"></script>
+</body>
+</html>
